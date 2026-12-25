@@ -8,5 +8,5 @@ const SPEAR=[{d:2.5,w:.92,p:11,c:'#fff0c4',k:'#ffffff',t:'#8a6428',s:0},{d:3.2,w
 const wear=l=>{setW(l);const W=SPEAR[l],u=trail.material.uniforms;for(const[n,v]of[['c0',W.k],['c1',W.c],['c2',W.t]])u[n].value.set(v).convertLinearToSRGB();streak.material.color.set(W.c);ring.material.color.set(W.k)};
 const FLOW={shield:.035,edge:2.3},NFOE=130;
 // 정답률이 승패를 가르는 숫자: rng 공격이 닿는 거리, pw 창에 맞춰 적이 튼튼해지는 정도, hero·arrow 두목에게 주는 피해, all 총공격, heal 두목전에서 틀리면 두목이 회복,
-// wH·wR 틀린 비율만큼 두목 체력과 적의 수가 늘어남
-const BAL={rng:14.5,pw:.97,hero:.4,arrow:1,all:.09,heal:.06,wH1:1.1,wH2:3,wR1:.3,wR2:1,bossRate:.46};
+// kiW·kiP 연속 정답 5개일 때 칼바람이 커지는 비율과 더 꿰뚫는 수, wH·wR 틀린 비율만큼 두목 체력과 적의 수가 늘어남
+const BAL={rng:14.5,pw:.97,hero:.4,arrow:1,all:.09,heal:.06,wH1:1.1,wH2:4,wR1:.3,wR2:1.4,bossRate:.46,kiW:.9,kiP:10};
