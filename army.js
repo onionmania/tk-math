@@ -1,20 +1,45 @@
 'use strict';
 /* ═════════ 병사들: 한 몸에 관절 번호를 새겨 그래픽 칩이 팔다리를 움직임 ═════════
-   0 몸통 1·2 왼다리 3·4 오른다리 5 오른팔(무기) 6 왼팔 7 머리 8 옷자락 9 목도리·술 10 시위에 건 화살 */
+   0 몸통 1·2 왼다리 3·4 오른다리 5 오른팔(무기) 6 왼팔 7 머리 8 옷자락 9 목도리·술
+   궁수만: 5 오른 위팔 11 오른 아래팔 6 활 든 팔 12 활 13 시위 10 화살 */
 const ANIM=`attribute float pt;attribute vec4 an;varying float vFl;varying vec3 vRaw;
 vec3 aX(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);}
 vec3 aY(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);}
 void limb(inout vec3 p,inout vec3 n,vec3 o,float a){p=aX(p-o,a)+o;n=aX(n,a);}
+vec3 rv(vec3 x,vec3 a,vec3 d){vec3 v=cross(a,d);float c=dot(a,d);return x*c+cross(v,x)+v*dot(v,x)/(1.02+c);}
+/* 활쏘기 한 바퀴 q: 0 시위에 걸고 겨눔 → 1 끝까지 당김 → (놓음) 2 팔이 뒤로 튕김 → 3 등 뒤 화살통에서 화살을 뽑음 → 4 다시 시위에 검 */
+void bowman(inout vec3 p,inout vec3 n,int k,float q){
+ q=clamp(q,0.,3.999);float g=floor(q),t=q-g,e=g==1.?1.-pow(1.-t,4.):smoothstep(0.,1.,t);
+ vec4 K=g==0.?vec4(1.-e,e,0.,0.):g==1.?vec4(0.,1.-e,e,0.):g==2.?vec4(0.,0.,1.-e,e):vec4(e,0.,0.,1.-e);
+ float up=g==0.?sin(3.1416*min(1.,t*1.15)):0.;
+ float tw=dot(K,vec4(.38,-.85,-.50,.25)),A=dot(K,vec4(.30,-.06,.16,.95))-.62*up,le=dot(K,vec4(.08,-.20,.10,.10));
+ float at=g==0.?1.:g==3.?smoothstep(.75,1.,t):0.,b=g==0.?mix(.15,1.,e):.15*at;
+ vec3 SL=vec3(.25,1.40,0.),SR=vec3(-.24,1.40,0.),sl=aY(SL,tw),sr=aY(SR,tw);
+ vec3 gr=aX(vec3(.27,1.41,.60)-SL,A)+sl,nk=aX(vec3(.27,1.41,.53)-SL,A)+sl;
+ vec3 h=K.x*(nk+vec3(-.02,0.,-.10))+K.y*vec3(-.07,1.52,.02)+K.z*(sr+vec3(-.46,.16,-.30))+K.w*vec3(-.24,1.84,-.24);h.y+=up*.20;
+ vec3 v=h-sr;float L=clamp(length(v),.12,.655);v=normalize(v);h=sr+v*L;
+ vec3 P=normalize(K.x*vec3(-1.,-.25,-.35)+K.y*vec3(-1.,.12,-.75)+K.z*vec3(-.4,.2,-1.)+K.w*vec3(-1.,.35,.2)+vec3(0.,.35,0.)*up),pp=normalize(P-v*dot(P,v)),el=sr+v*L*.5+pp*sqrt(max(0.,.109-L*L*.25));
+ vec3 dn=vec3(0.,-1.,0.);
+ if(k==5){vec3 d=normalize(el-sr);p=rv(p-SR,dn,d)+sr;n=rv(n,dn,d);}
+ else if(k==14){vec3 d=normalize(mix(dn,normalize(el-sr),.5)+vec3(-.12,0.,0.));p=rv(p-SR,dn,d)+sr;n=rv(n,dn,d);}
+ else if(k==11){vec3 d=normalize(h-el);p=rv(p-vec3(-.24,1.07,0.),dn,d)+el;n=rv(n,dn,d);}
+ else if(k==6||k==12||k==13){float y=(p.y-1.41)/.74,w=1.-min(1.,abs(y));if(k!=6){p.z-=b*.20*y*y;p.y-=b*.10*y*abs(y);vec2 u=p.xy-vec2(.27,1.41);float ca=.88,sa=.475;p.xy=vec2(.27,1.41)+vec2(ca*u.x+sa*u.y,ca*u.y-sa*u.x);n.xy=vec2(ca*n.x+sa*n.y,ca*n.y-sa*n.x);}
+  p=aX(p-SL,A)+sl;n=aX(n,A);if(k==13){p+=(h-nk)*w*at;if(g==1.)p+=vec3(1.,0.,.6)*sin(t*70.)*.07*w*(1.-t);}}
+ else if(k==10){vec3 z=vec3(0.,0.,1.),d=normalize(gr-h);if(g==3.)d=normalize(mix(vec3(.45,-.8,.15),d,smoothstep(.15,.85,t)));float on=g==0.||g==3.?1.:0.;p=rv(p*on,z,d)+h;n=rv(n,z,d);}
+ else{float a=k==7||(k==9&&p.y>1.62)?tw*.30:k==8?tw*.35:tw;p=aY(p,a);n=aY(n,a);}
+ if(k!=8){vec3 o=vec3(0.,.95,0.);p=aX(p-o,le)+o;n=aX(n,le);}
+}
 void act(inout vec3 p,inout vec3 n,float mode){int k=int(pt+.5);float ph=an.x,r=an.y,q=an.z,s=sin(ph);vFl=an.w;
- if(k>=1&&k<=4){float d=k<=2?1.:-1.;float sw=s*d,cb=cos(ph)*d;vec3 hip=vec3(d*.11,.90,0.);if(k==2||k==4)limb(p,n,vec3(d*.125,.49,.0),(.18+1.25*max(0.,-cb))*r);limb(p,n,hip,sw*.82*r-.12*r);}
+ if(k>=1&&k<=4){float d=k<=2?1.:-1.;if(mode>.5)limb(p,n,vec3(d*.11,.90,0.),(-.30*d+.02)*(1.-r));float sw=s*d,cb=cos(ph)*d;vec3 hip=vec3(d*.11,.90,0.);if(k==2||k==4)limb(p,n,vec3(d*.125,.49,.0),(.18+1.25*max(0.,-cb))*r);limb(p,n,hip,sw*.82*r-.12*r);}
  else{
-  if(k==5||k==10){if(mode<.5)limb(p,n,vec3(-.25,1.40,0.),-q*1.1+sin(ph)*.10*r);else{float b=(1.-q);if(k==5){vec3 o=vec3(-.24,1.40,0.);p=aY(p-o,-b*1.05)+o;n=aY(n,-b*1.05);}else{p.z+=b*.45;p=mix(vec3(-.02,1.42,.4),p,step(.35,q));}}}
+  if(mode>.5)bowman(p,n,k,q);
+  if(k==5&&mode<.5)limb(p,n,vec3(-.25,1.40,0.),-q*1.1+sin(ph)*.10*r);
   if(k==6&&mode<.5)limb(p,n,vec3(.25,1.40,0.),-s*.75*r);
   if(k==7){vec3 o=vec3(0.,1.50,0.);p=aX(p-o,-.16*r)+o;n=aX(n,-.16*r);p=aY(p,-s*.14*r);}
   if(k==8){float d=clamp((1.02-p.y)*2.2,0.,1.);float fw=max(0.,(p.x>0.?-s:s));p.z+=d*r*(p.z>0.?fw*.34-.03:-.12-.05*sin(ph*2.+p.x*7.));p.y+=d*r*(p.z>0.?fw*.10:0.);p.x*=1.+d*.05*sin(ph*2.);p.z+=d*.012*sin(uT*2.+p.x*6.+an.x);}
   if(k==9){float d=clamp((1.0-abs(p.y-1.0)),0.,1.);float e=clamp(-p.z*2.2-.25,0.,1.6);p.y+=e*(.10+.20*r)+sin(uT*7.+an.x+p.z*9.)*.045*e;p.x+=sin(uT*5.+an.x*1.3+p.z*7.)*.05*e;}
   if(k!=8){vec3 o=vec3(0.,.95,0.);p=aY(p,s*.16*r);n=aY(n,s*.16*r);p=aX(p-o,.20*r)+o;n=aX(n,.20*r);}}
- p.y+=abs(cos(ph))*.07*r-.03*r;}
+ p.y+=abs(cos(ph))*.07*r-.03*r-(mode>.5?.035*(1.-r):0.);}
 `;
 const animate=(m,mode,kind)=>{m.onBeforeCompile=q=>{q.uniforms.uT=U.t;q.vertexShader='uniform float uT;\n'+ANIM+q.vertexShader;if(kind=='toon'){q.uniforms.tb=TU.tb;q.uniforms.tb2=TU.tb2;q.fragmentShader=q.fragmentShader.replace('#include <color_fragment>','#if defined(USE_COLOR)||defined(USE_INSTANCING_COLOR)\nvec3 vc=vRaw;if(vc.b<.05&&vc.r>.5&&vc.g>.2)diffuseColor.rgb=(vc.g>.4?tb:tb2);else diffuseColor.rgb*=vColor;\n#endif');q.vertexShader=q.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nvRaw=color;');q.vertexShader=q.vertexShader.replace('#include <beginnormal_vertex>',`vec3 aP=position,objectNormal=normal;act(aP,objectNormal,${mode.toFixed(1)});`).replace('#include <begin_vertex>','vec3 transformed=aP;');q.fragmentShader='varying float vFl;varying vec3 vRaw;uniform vec3 tb,tb2;\n'+q.fragmentShader;rimF(q);q.fragmentShader=q.fragmentShader.replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight,outgoingLight*.35+vec3(1.,.90,.66),clamp(vFl,0.,1.));\n#include <opaque_fragment>')}else q.vertexShader=q.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position,aN=vec3(0.,1.,0.);act(transformed,aN,${mode.toFixed(1)});`)};m.customProgramCacheKey=()=>'army'+kind+mode;return m};
 function troopMesh(parts,n,{mode=0,o=.013,shadow=true}={}){const[a,b]=sculpt(parts,o),an=new T.InstancedBufferAttribute(new Float32Array(n*4),4);an.setUsage(T.DynamicDrawUsage);a.setAttribute('an',an);b.setAttribute('an',an);
@@ -80,11 +105,13 @@ const archer=[...leg(1,{c:'#33473c',boot:'#4a3023',toe:'#2c1c15',guard:'#7d8a90'
  ...prt(7,[...head(skins[0],{}),[loft([[1.975,e12(.018)],[1.945,e12(.070,.075,.080,0,-.01)],[1.88,e12(.128,.138,.148,0,-.01)],[1.79,e12(.152,.164,.174,0,-.01)]]),'#b4c0c6'],[loft([[.115,e12(.012,.010)],[.07,e12(.040,.014)],[.0,e12(.056,.016)]]),GOL,[0,1.80,.158],[-.30,0,0],,.006],...[-1,0,1].map(k=>tube([sin(k*1.2)*.150,1.80,-cos(k*1.2)*.166-.01],[sin(k*1.2)*.05,1.955,-cos(k*1.2)*.055-.01],.011,.008,GOL,.004,6)),[loft([[1.805,e12(.162,.176,.186,0,-.01)],[1.765,e12(.164,.178,.188,0,-.01)]]),GOL,,,,.006],...[0,1,2].map(i=>[loft([[1.775-i*.072,e12(.156+i*.011,-.02,.178+i*.012,0,-.018)],[1.695-i*.072,e12(.168+i*.011,-.03,.190+i*.012,0,-.018)]]),i%2?'#8b5a36':'#a8713f',,,,.005])]),
  ...prt(7,[[loft([[.09,e12(.010)],[.04,e12(.026)],[-.02,e12(.034)]]),GOL,[0,1.985,-.01],,,.006]]),...plume(2.05,-.03,'#d8332a','#ff6248',.95),
  // 어깨 갑옷
- ...[-1,1].flatMap(s=>prt(s>0?6:5,[...[0,1,2].map(i=>[loft([[1.50-i*.055,e12(.062+i*.026,.085+i*.012,.085+i*.012,s*(.215+i*.040))],[1.435-i*.060,e12(.100+i*.010,.118+i*.006,.118+i*.006,s*(.262+i*.026))]]),i%2?GN2:GN3,,,,.006]),[loft([[1.325,e12(.122,.132,.132,s*.316)],[1.300,e12(.122,.132,.132,s*.318)]]),GOL,,,,.004]])),
- ...prt(6,[tube([.27,1.40,0],[.31,1.38,.28],.078,.064,GN),tube([.31,1.38,.28],[.27,1.41,.54],.062,.048,'#6b4028'),...[.25,.7].map(t=>tube([mixn(.31,.27,t),mixn(1.38,1.41,t),mixn(.28,.54,t)],[mixn(.31,.27,t+.09),mixn(1.38,1.41,t+.09),mixn(.28,.54,t+.09)],.070-.012*t,.069-.012*t,GOL,.004)),fist([.27,1.41,.575],skins[0]),
-  ...(()=>{const P=[],N=14,f=k=>{const a=(k/N-.5)*2,s=Math.sign(a),t=Math.abs(a);return[.27,1.41+a*.74,.60+(-.34*t*t+(t>.82?(t-.82)*1.5:0))]};for(let i=0;i<N;i++){const w=.022-.012*Math.abs(i-6.5)/7;P.push(tube(f(i),f(i+1),w,w,i>5&&i<8?'#5b2c1f':i<1||i>12?GOL:i%4==1?'#d9983f':'#a8602a',.006,8))}const a=f(0),b=f(N);P.push([loft([[0,e12(.004)],[-.001,e12(.004)]]),'#fff',a,,,0]);return P})()]),
- ...prt(5,[tube([-.27,1.40,0],[-.46,1.43,-.10],.078,.064,GN),tube([-.46,1.43,-.10],[-.10,1.44,.14],.062,.046,'#6b4028'),tube([-.40,1.432,-.06],[-.34,1.434,-.02],.066,.064,GOL,.004),fist([-.075,1.44,.155],skins[0])]),
- ...prt(10,[tube([.0,1.44,.10],[.27,1.41,.80],.010,.010,'#f0dfb2',.004,6),[loft([[.12,e12(.002)],[.03,e12(.030,.014)],[0,e12(.010)]]),'#d5e0e6',[.268,1.41,.79],[1.20,.37,0],,.006]])];
+ ...[-1,1].flatMap(s=>prt(s>0?0:14,[...[0,1,2].map(i=>[loft([[1.50-i*.055,e12(.062+i*.026,.085+i*.012,.085+i*.012,s*(.215+i*.040))],[1.435-i*.060,e12(.100+i*.010,.118+i*.006,.118+i*.006,s*(.262+i*.026))]]),i%2?GN2:GN3,,,,.006]),[loft([[1.325,e12(.122,.132,.132,s*.316)],[1.300,e12(.122,.132,.132,s*.318)]]),GOL,,,,.004]])),
+ ...prt(6,[tube([.27,1.40,0],[.31,1.38,.28],.078,.064,GN),tube([.31,1.38,.28],[.27,1.41,.54],.062,.048,'#6b4028'),...[.25,.7].map(t=>tube([mixn(.31,.27,t),mixn(1.38,1.41,t),mixn(.28,.54,t)],[mixn(.31,.27,t+.09),mixn(1.38,1.41,t+.09),mixn(.28,.54,t+.09)],.070-.012*t,.069-.012*t,GOL,.004)),fist([.27,1.41,.575],skins[0])]),
+ ...prt(12,[...(()=>{const P=[],N=14,f=k=>{const a=(k/N-.5)*2,s=Math.sign(a),t=Math.abs(a);return[.27,1.41+a*.74,.60+(-.34*t*t+(t>.82?(t-.82)*1.5:0))]};for(let i=0;i<N;i++){const w=.022-.012*Math.abs(i-6.5)/7;P.push(tube(f(i),f(i+1),w,w,i>5&&i<8?'#5b2c1f':i<1||i>12?GOL:i%4==1?'#d9983f':'#a8602a',.006,8))}return P})()]),
+ ...prt(13,[tube([.27,2.13,.53],[.27,1.41,.53],.010,.010,'#fff6dc',.005,6),tube([.27,.69,.53],[.27,1.41,.53],.010,.010,'#fff6dc',.005,6)]),
+ ...prt(5,[tube([-.24,1.40,0],[-.24,1.07,0],.080,.066,GN)]),
+ ...prt(11,[tube([-.24,1.09,0],[-.24,.78,0],.066,.048,'#6b4028'),...[.98,.86].map(y=>tube([-.24,y,0],[-.24,y-.035,0],.066,.064,GOL,.004)),fist([-.24,.745,0],skins[0])]),
+ ...prt(10,[tube([0,0,-.04],[0,0,.86],.013,.013,'#f0dfb2',.006,6),[loft([[.15,e12(.002)],[.03,e12(.040,.018)],[0,e12(.012)]]),'#e6f0f5',[0,0,.85],[PI/2,0,0],,.008],...[0,1.571].map(r=>[plate([[-.045,-.02],[.045,-.02],[.045,-.14],[0,-.19],[-.045,-.14]].map(([a,b])=>[a,b+.19]).reverse(),.006,.001),r?'#ffffff':'#e5402f',[0,0,.02],[PI/2,0,r],,.005])])];
 return{spearman,swordsman,shieldman,shieldP,archer,prt,tube}}
 const KIT=kit(),{prt,tube}=KIT;SEGN=6;const KLO=kit();SEGN=12;const lite=ps=>ps.filter(p=>p[5]!==0);
 const NF=NFOE,NS=30,NA=30;
