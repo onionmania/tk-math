@@ -18,3 +18,7 @@
 | `engine.js` `tripo.js` `dragon.js` `blade.js` | 관우와 청룡언월도 |
 
 글꼴 모양: Yuji Boku, Black Han Sans (SIL Open Font License)
+
+## 앱으로 설치
+
+휴대폰에서 게임 주소를 연 뒤 첫 화면의 "앱으로 설치하기"를 누릅니다. 한 번 연 뒤에는 인터넷이 없어도 실행됩니다.
